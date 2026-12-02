@@ -951,12 +951,8 @@ __global__ void __launch_bounds__(16 * 16) sortGaussiansRayHierarchicalCUDA_forw
 	uint32_t* __restrict__ n_contrib,
 	const float* __restrict__ bg_color,
 	DebugVisualization debugType,
-	float* __restrict__ out_color,
-	const uint8_t* __restrict__ tile_mask)
+	float* __restrict__ out_color)
 {
-	if (tile_mask != nullptr && tile_mask[blockIdx.y * gridDim.x + blockIdx.x] == 0)
-		return;
-
 	// int num_blends = 0;
 	struct BlendDataRaw
 	{

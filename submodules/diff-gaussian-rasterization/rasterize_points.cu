@@ -63,9 +63,7 @@ RasterizeGaussiansCUDA(
 	const bool prefiltered,
 	const nlohmann::json& settings_dict,
 	const bool render_depth,
-	const int debug_type,
-	const bool debug,
-	const torch::Tensor& tile_mask)
+	const bool debug)
 {
 	if (means3D.ndimension() != 2 || means3D.size(1) != 3)
 	{
@@ -103,26 +101,9 @@ RasterizeGaussiansCUDA(
 		CudaRasterizer::SplattingSettings settings = settings_dict.get<CudaRasterizer::SplattingSettings>();
 		DebugVisualizationData debug_data;
 
-		if (debug_type >= 0)
-		{
-			debug_data.type = static_cast<DebugVisualization>(debug_type);
-			debug_data.colorize = false;
-		}
-		else if (render_depth)
+		if (render_depth)
 		{
 			debug_data.type = DebugVisualization::Depth;
-		}
-
-		const uint8_t* mask_ptr = nullptr;
-		if (tile_mask.defined() && tile_mask.numel() > 0)
-		{
-			TORCH_CHECK(tile_mask.is_cuda(), "tile_mask must be a CUDA tensor");
-			TORCH_CHECK(tile_mask.dtype() == torch::kUInt8, "tile_mask must be uint8");
-			TORCH_CHECK(tile_mask.is_contiguous(), "tile_mask must be contiguous");
-			const int tiles_x = (W + BLOCK_X - 1) / BLOCK_X;
-			const int tiles_y = (H + BLOCK_Y - 1) / BLOCK_Y;
-			TORCH_CHECK(tile_mask.numel() == tiles_x * tiles_y, "tile_mask has one byte per 16x16 tile");
-			mask_ptr = tile_mask.data_ptr<uint8_t>();
 		}
 
 		rendered = CudaRasterizer::Rasterizer::forward(
@@ -151,8 +132,7 @@ RasterizeGaussiansCUDA(
 			prefiltered,
 			out_color.contiguous().data<float>(),
 			radii.contiguous().data<int>(),
-			debug,
-			mask_ptr);
+			debug);
 	}
 	return std::make_tuple(rendered, out_color, radii, geomBuffer, binningBuffer, imgBuffer);
 }

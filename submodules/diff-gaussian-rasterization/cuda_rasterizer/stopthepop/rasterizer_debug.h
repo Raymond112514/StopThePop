@@ -50,8 +50,6 @@ struct DebugVisualizationData
 	};
 	float minMax[2] = { 0.f, 10000.f};
 	bool debug_normalize = false;
-	// When false, leave the raw scalar in channel 0 instead of applying the colormap.
-	bool colorize = true;
 
 	std::string timings_text = "";
 	bool timing_enabled = false;

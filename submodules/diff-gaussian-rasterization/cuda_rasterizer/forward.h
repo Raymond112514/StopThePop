@@ -68,8 +68,7 @@ namespace FORWARD
 		const int W, int H,
 		uint64_t *gaussian_keys_unsorted,
 		uint32_t *gaussian_values_unsorted,
-		dim3 grid,
-		const uint8_t* tile_mask);
+		dim3 grid);
 
 	// Main rasterization method.
 	void render(
@@ -89,8 +88,7 @@ namespace FORWARD
 		uint32_t* n_contrib,
 		const float* bg_color,
 		DebugVisualizationData& debugVisualization,
-		float* out_color,
-		const uint8_t* tile_mask);
+		float* out_color);
 
 	void render_debug(DebugVisualizationData& debugVisualization, int P, float* out_color, float* min_max_contrib);
 

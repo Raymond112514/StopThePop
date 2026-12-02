@@ -246,14 +246,11 @@ renderCUDA(
 	DebugVisualization debugVisualizationType,
 	const glm::vec3* cam_pos,
 	const glm::vec3* means3D,
-	float* __restrict__ out_color,
-	const uint8_t* __restrict__ tile_mask)
+	float* __restrict__ out_color)
 {
 	// Identify current tile and associated min/max pixel range.
 	auto block = cg::this_thread_block();
 	uint32_t horizontal_blocks = (W + BLOCK_X - 1) / BLOCK_X;
-	if (tile_mask != nullptr && tile_mask[block.group_index().y * horizontal_blocks + block.group_index().x] != 0)
-		return;
 	uint2 pix_min = { block.group_index().x * BLOCK_X, block.group_index().y * BLOCK_Y };
 	uint2 pix_max = { min(pix_min.x + BLOCK_X, W), min(pix_min.y + BLOCK_Y , H) };
 	uint2 pix = { pix_min.x + block.thread_index().x, pix_min.y + block.thread_index().y };
@@ -385,13 +382,12 @@ void FORWARD::render(
 	uint32_t* n_contrib,
 	const float* bg_color,
 	DebugVisualizationData& debugVisualization,
-	float* out_color,
-	const uint8_t* tile_mask)
+	float* out_color)
 {
 
 	if (splatting_settings.sort_settings.sort_mode == SortMode::GLOBAL)
 	{
-		#define CALL_VANILLA(ENABLE_DEBUG_VIZ) renderCUDA<NUM_CHANNELS, ENABLE_DEBUG_VIZ> <<<grid, block>>> (ranges, point_list, W, H, means2D, colors, conic_opacity, final_T, n_contrib, bg_color, debugVisualization.type, cam_pos, (glm::vec3*)means3D, out_color, nullptr)
+		#define CALL_VANILLA(ENABLE_DEBUG_VIZ) renderCUDA<NUM_CHANNELS, ENABLE_DEBUG_VIZ> <<<grid, block>>> (ranges, point_list, W, H, means2D, colors, conic_opacity, final_T, n_contrib, bg_color, debugVisualization.type, cam_pos, (glm::vec3*)means3D, out_color)
 
 		if (debugVisualization.type == DebugVisualization::Disabled) {
 			CALL_VANILLA(false);
@@ -444,22 +440,10 @@ void FORWARD::render(
 
 		#undef CALL_FULLSORT
 	}
-	else if (splatting_settings.sort_settings.sort_mode == SortMode::HIERARCHICAL || splatting_settings.sort_settings.sort_mode == SortMode::ADAPTIVE)
+	else if (splatting_settings.sort_settings.sort_mode == SortMode::HIERARCHICAL)
 	{
-	if (splatting_settings.sort_settings.sort_mode == SortMode::ADAPTIVE)
-	{
-		if (tile_mask == nullptr)
-			throw std::runtime_error("Adaptive rendering requires a per-tile mask");
-		if (debugVisualization.type == DebugVisualization::Disabled) {
-			renderCUDA<NUM_CHANNELS, false> <<<grid, block>>> (ranges, point_list, W, H, means2D, colors, conic_opacity, final_T, n_contrib, bg_color, debugVisualization.type, cam_pos, (glm::vec3*)means3D, out_color, tile_mask);
-		} else {
-			renderCUDA<NUM_CHANNELS, true> <<<grid, block>>> (ranges, point_list, W, H, means2D, colors, conic_opacity, final_T, n_contrib, bg_color, debugVisualization.type, cam_pos, (glm::vec3*)means3D, out_color, tile_mask);
-		}
-	}
-
 #define CALL_HIER_DEBUG(HIER_CULLING, MID_QUEUE_SIZE, HEAD_QUEUE_SIZE, DEBUG) sortGaussiansRayHierarchicalCUDA_forward<NUM_CHANNELS, HEAD_QUEUE_SIZE, MID_QUEUE_SIZE, HIER_CULLING, DEBUG><<<grid, {16, 4, 4}>>>( \
-	ranges, point_list, W, H, means2D, cov3D_inv, projmatrix_inv, (float3 *)cam_pos, colors, conic_opacity, final_T, n_contrib, bg_color, debugVisualization.type, out_color, \
-	splatting_settings.sort_settings.sort_mode == SortMode::ADAPTIVE ? tile_mask : nullptr)
+	ranges, point_list, W, H, means2D, cov3D_inv, projmatrix_inv, (float3 *)cam_pos, colors, conic_opacity, final_T, n_contrib, bg_color, debugVisualization.type, out_color)
 
 #define CALL_HIER(HIER_CULLING, MID_QUEUE_SIZE, HEAD_QUEUE_SIZE) if (debugVisualization.type == DebugVisualization::Disabled) { CALL_HIER_DEBUG(HIER_CULLING, MID_QUEUE_SIZE, HEAD_QUEUE_SIZE, false); } else { CALL_HIER_DEBUG(HIER_CULLING, MID_QUEUE_SIZE, HEAD_QUEUE_SIZE, true); }
 
@@ -559,7 +543,7 @@ void FORWARD::preprocess(int P, int D, int M,
 		focal_x, focal_y, \
 		radii, \
 		rects, \
-		sort_order_for_depth, \
+		splatting_settings.sort_settings.sort_order, \
 		splatting_settings.culling_settings.rect_bounding, \
 		splatting_settings.culling_settings.tight_opacity_bounding, \
 		splatting_settings.proper_ewa_scaling, \
@@ -574,10 +558,7 @@ void FORWARD::preprocess(int P, int D, int M,
 		prefiltered \
 		);
 
-	const bool adaptive = splatting_settings.sort_settings.sort_mode == SortMode::ADAPTIVE;
-	const GlobalSortOrder sort_order_for_depth = adaptive ? GlobalSortOrder::VIEWSPACE_Z : splatting_settings.sort_settings.sort_order;
-	const bool tile_culling = splatting_settings.culling_settings.tile_based_culling && !adaptive;
-	if (tile_culling)
+	if (splatting_settings.culling_settings.tile_based_culling)
 	{
 		if (splatting_settings.load_balancing) {
 			PREPROCESS_CALL(true, true);
@@ -611,36 +592,11 @@ void FORWARD::duplicate(int P,
 						const float *cam_pos,
 						const int W, int H,
 						uint64_t *gaussian_keys_unsorted,
-						uint32_t *		gaussian_values_unsorted,
-		dim3 grid,
-		const uint8_t* tile_mask)
+						uint32_t *gaussian_values_unsorted,
+						dim3 grid)
 {
 	// For each instance to be rendered, produce adequate [ tile | depth ] key 
 	// and corresponding dublicated Gaussian indices to be sorted
-	if (splatting_settings.sort_settings.sort_mode == SortMode::ADAPTIVE)
-	{
-		if (tile_mask == nullptr)
-			throw std::runtime_error("Adaptive rendering requires a per-tile mask");
-		duplicateWithKeys_extended<true, true, GlobalSortOrder::PER_TILE_DEPTH_MAXPOS, true> << <(P + 255) / 256, 256 >> > (
-				P,
-				means2D,
-				depths,
-				cov3D_invs,
-				conic_opacity,
-				projmatrix,
-				inv_viewprojmatrix,
-				(glm::vec3*) cam_pos,
-				W, H,
-				offsets,
-				gaussian_keys_unsorted,
-				gaussian_values_unsorted,
-				radii,
-				rects2D,
-				grid,
-				tile_mask);
-		return;
-	}
-
 	#define CALL_DUPLICATE_EXTENDED(TBC, LB, SORT_ORDER) \
 		duplicateWithKeys_extended<TBC, LB, SORT_ORDER> << <(P + 255) / 256, 256 >> > ( \
 				P, \
@@ -657,8 +613,7 @@ void FORWARD::duplicate(int P,
 				gaussian_values_unsorted, \
 				radii, \
 				rects2D, \
-				grid, \
-				nullptr)
+				grid)
 
 	#define CALL_DUPLICATE_SORT_ORDER(SORT_ORDER) \
 		if (splatting_settings.culling_settings.tile_based_culling) \

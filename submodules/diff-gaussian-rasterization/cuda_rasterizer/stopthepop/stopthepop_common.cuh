@@ -321,7 +321,7 @@ __device__ inline glm::vec2 getPerTileDepthTargetPos(const glm::vec2 tile_center
 	return target_pos;
 }
 
-template<bool TILE_BASED_CULLING, bool LOAD_BALANCING = true, CudaRasterizer::GlobalSortOrder SORT_ORDER = CudaRasterizer::GlobalSortOrder::VIEWSPACE_Z, bool ADAPTIVE = false>
+template<bool TILE_BASED_CULLING, bool LOAD_BALANCING = true, CudaRasterizer::GlobalSortOrder SORT_ORDER = CudaRasterizer::GlobalSortOrder::VIEWSPACE_Z>
 __global__ void duplicateWithKeys_extended(
 	int P,
 	const float2* __restrict__ points_xy,
@@ -337,8 +337,7 @@ __global__ void duplicateWithKeys_extended(
 	uint32_t* __restrict__ gaussian_values_unsorted,
 	const int* __restrict__ radii,
 	const float2* __restrict__ rects,
-	dim3 grid,
-	const uint8_t* __restrict__ tile_mask)
+	dim3 grid)
 {	
 	auto block = cg::this_thread_block();
 	auto warp = cg::tiled_partition<WARP_SIZE>(block);
@@ -427,17 +426,6 @@ __global__ void duplicateWithKeys_extended(
 							 const float3 cov3D_inv3,
 							 float& depth)
 		{
-			// Adaptive tiles keep the vanilla view-z key. Hierarchical tiles fall
-			// through to the per-tile max-contribution depth and opacity cull.
-			if constexpr (ADAPTIVE)
-			{
-				const uint32_t tile_id = static_cast<uint32_t>(y) * grid.x + static_cast<uint32_t>(x);
-				if (tile_mask[tile_id] == 0)
-				{
-					depth = global_depth;
-					return true;
-				}
-			}
 			const glm::vec2 tile_min(x * BLOCK_X, y * BLOCK_Y);
 			const glm::vec2 tile_max((x + 1) * BLOCK_X - 1, (y + 1) * BLOCK_Y - 1);
 

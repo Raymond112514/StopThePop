@@ -29,8 +29,7 @@ namespace CudaRasterizer
 		GLOBAL = 0,
 		PER_PIXEL_FULL = 1,
 		PER_PIXEL_KBUFFER = 2,
-		HIERARCHICAL = 3,
-		ADAPTIVE = 4
+		HIERARCHICAL = 3
 	};
 
 	enum GlobalSortOrder
@@ -96,13 +95,11 @@ namespace CudaRasterizer
 				return "KBUFFER";
 			case SortMode::HIERARCHICAL:
 				return "HIERARCHICAL";
-			case SortMode::ADAPTIVE:
-				return "ADAPTIVE";
 		}
 	};
 
 	inline bool isInvalidSortMode(int m){
-		if (m < SortMode::GLOBAL || m > SortMode::ADAPTIVE)
+		if (m < SortMode::GLOBAL || m > SortMode::HIERARCHICAL)
 			return true;
 		else
 			return false;
@@ -220,8 +217,7 @@ namespace CudaRasterizer
 			const bool prefiltered,
 			float* out_color,
 			int* radii = nullptr,
-			bool debug = false,
-			const uint8_t* tile_mask = nullptr);
+			bool debug = false);
 
 		static void backward(
 			const int P, int D, int M, int R,

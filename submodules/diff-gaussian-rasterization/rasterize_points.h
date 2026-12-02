@@ -46,9 +46,7 @@ RasterizeGaussiansCUDA(
 	const bool prefiltered,
 	const nlohmann::json& settings_dict,
 	const bool render_depth,
-	const int debug_type,
-	const bool debug,
-	const torch::Tensor& tile_mask);
+	const bool debug);
 
 std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
  RasterizeGaussiansBackwardCUDA(

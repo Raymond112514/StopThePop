@@ -89,9 +89,7 @@ class _RasterizeGaussians(torch.autograd.Function):
             raster_settings.prefiltered,
             raster_settings.settings.to_dict(),
             raster_settings.render_depth,
-            raster_settings.debug_type,
-            raster_settings.debug,
-            torch.empty(0, dtype=torch.uint8) if raster_settings.tile_mask is None else raster_settings.tile_mask
+            raster_settings.debug
         )
 
         # Invoke C++/CUDA rasterizer
@@ -179,7 +177,6 @@ class SortMode(IntEnum):
     PPX_FULL = 1
     PPX_KBUFFER = 2
     HIER = 3
-    ADAPTIVE = 4
     
     def __str__(self):
         return self.name
@@ -264,8 +261,6 @@ class GaussianRasterizationSettings(NamedTuple):
     settings : ExtendedSettings
     render_depth : bool
     debug : bool
-    debug_type : int = -1
-    tile_mask : torch.Tensor = None
 
 class GaussianRasterizer(nn.Module):
     def __init__(self, raster_settings):

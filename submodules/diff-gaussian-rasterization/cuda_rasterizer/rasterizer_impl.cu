@@ -68,8 +68,6 @@ void applyDebugVisualization(
 {
 	if (sortQualityDebug::isVisualized(debugVisualization.type))
 	{
-		if (!debugVisualization.colorize)
-			return;
 		void* d_temp_storage = nullptr;
 		size_t temp_storage_bytes = 0;
 		float* d_min_max; // GPU pointer for the result
@@ -245,8 +243,7 @@ int CudaRasterizer::Rasterizer::forward(
 	const bool prefiltered,
 	float* out_color,
 	int* radii,
-	bool debug,
-	const uint8_t* tile_mask)
+	bool debug)
 {
 	static Timer timer({ "Preprocess", "Duplicate", "Sort", "Render" });
 	timer.setActive(debugVisualization.timing_enabled);
@@ -339,8 +336,7 @@ int CudaRasterizer::Rasterizer::forward(
 		width, height,
 		binningState.point_list_keys_unsorted,
 		binningState.point_list_unsorted,
-		tile_grid,
-		tile_mask);
+		tile_grid);
 	CHECK_CUDA(, debug)
 
 	timer();
@@ -386,8 +382,7 @@ int CudaRasterizer::Rasterizer::forward(
 		imgState.n_contrib,
 		background,
 		debugVisualization,
-		out_color,
-		tile_mask), debug)
+		out_color), debug)
 
 	timer();
 

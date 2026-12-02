@@ -734,10 +734,6 @@ void BACKWARD::render(
 	{
 		throw std::runtime_error("Backward not supported for full per-pixel sort");
 	}
-	else if (sort_settings.sort_mode == SortMode::ADAPTIVE)
-	{
-		throw std::runtime_error("Backward not supported for adaptive per-tile rendering");
-	}
 	else if (sort_settings.sort_mode == SortMode::HIERARCHICAL)
 	{
 #define CALL_HIER(HIER_CULLING, MID_QUEUE_SIZE, HEAD_QUEUE_SIZE) \
